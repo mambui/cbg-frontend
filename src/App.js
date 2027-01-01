@@ -349,7 +349,7 @@ export default function App() {
       const btc = btcStart && row.btc_price
         ? parseFloat((row.btc_price / btcStart * 1000).toFixed(2))
         : BTC_DATA[row.date] || null;
-      return { date: label, nav: parseFloat(row.nav), btc };
+      return { iso: row.date, date: label, nav: parseFloat(row.nav), btc };
     }).filter(d => d.btc !== null);
   })();
 
@@ -441,12 +441,22 @@ export default function App() {
   })();
 
   const FILTERS = ["5D","1M","6M","YTD","1Y","Max","Backtest"];
+  // Year of the last close: the row dated D holds the close of D-1, so the 1 January row still belongs to the year
+  // that just ended. YTD starts at that year's 1 January row, i.e. the close of the previous 31 December.
+  const ytdYear = (() => {
+    const last = CURVE[CURVE.length - 1]?.iso;
+    if (!last) return new Date().getUTCFullYear();
+    const d = new Date(`${last}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+    return d.getUTCFullYear();
+  })();
 
   const getRawSlice = () => {
     if (chartFilter === "Backtest") return BT_CURVE;
     if (chartFilter === "5D") return CURVE.slice(-5);
     if (chartFilter === "1M") return CURVE.slice(-30);
     if (chartFilter === "6M") return CURVE.slice(-180);
+    if (chartFilter === "1Y") return CURVE.slice(-366);
+    if (chartFilter === "YTD") return CURVE.filter(d => d.iso >= `${ytdYear}-01-01`);
     return CURVE;
   };
 
@@ -622,7 +632,7 @@ export default function App() {
     return results;
   })();
 
-  const periodLabel = chartFilter === "YTD" ? "Since Jan 2026" : chartFilter === "Max" ? "All time" : chartFilter === "Backtest" ? "Backtest + live" : `Last ${chartFilter}`;
+  const periodLabel = chartFilter === "YTD" ? `Since Jan ${ytdYear}` : chartFilter === "Max" ? "All time" : chartFilter === "Backtest" ? "Backtest + live" : `Last ${chartFilter}`;
 
   useEffect(() => {
     const fetch_ = async () => {
